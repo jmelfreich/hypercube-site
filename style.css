@@ -1,0 +1,26 @@
+body {
+  margin: 0;
+  background: #fcdfa6;
+  color: #1a1410;
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+h1 { font-size: 2.2rem; line-height: 1.15; margin: 0.2em 0 0.3em; }
+h2 { font-size: 1.25rem; margin: 2em 0 0.4em; }
+a { color: #c2301c; }
+.kicker { margin: 0; font-weight: 700; letter-spacing: 0.04em; }
+.kicker a { text-decoration: none; }
+.meta { color: #6b5a45; margin-top: 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 0.6em 0.7em; border-top: 1px solid #e3c486; }
+th { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+td:first-child { width: 55%; }
+@media (max-width: 600px) {
+  tr { display: block; border-top: 1px solid #e3c486; padding: 0.5em 0; }
+  th { display: none; }
+  td, td:first-child { display: block; width: auto; border: 0; padding: 0.2em 0; }
+}
