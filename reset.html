@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Hypercube — Choose a new password</title>
+<link rel="stylesheet" href="style.css">
+<style>
+form { display: flex; flex-direction: column; gap: 1rem; max-width: 24rem; margin-top: 1.5rem; }
+label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; }
+input {
+  font: inherit;
+  padding: 0.7em 0.9em;
+  border: 2px solid #1a1410;
+  border-radius: 14px;
+  background: #fff8ea;
+}
+button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.8em 1em;
+  border: 0;
+  border-radius: 999px;
+  background: #f15946;
+  color: #140504;
+  box-shadow: 0 4px 0 #c73e2f;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+#status { min-height: 1.6em; font-weight: 600; }
+#status[data-tone="danger"] { color: #a8133a; }
+#status[data-tone="success"] { color: #1f7a4a; }
+</style>
+</head>
+<body>
+<main>
+<p class="kicker"><a href="./">Hypercube</a></p>
+<h1>Choose a new password</h1>
+<p id="intro">Checking your link…</p>
+
+<form id="reset" hidden>
+<label>New password
+<input type="password" id="pw" autocomplete="new-password" minlength="6" required>
+</label>
+<label>Type it again
+<input type="password" id="pw2" autocomplete="new-password" minlength="6" required>
+</label>
+<button type="submit" id="save">Save new password</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+(() => {
+  const SUPABASE_URL = "https://esoprcfmyepsuiomimir.supabase.co";
+  const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzb3ByY2ZteWVwc3Vpb21pbWlyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NTkyNjAsImV4cCI6MjA5NDAzNTI2MH0._dZlockB49_-mEhvr33p_r22BA1qbQJQi_swnZLBbJE";
+
+  const intro = document.getElementById("intro");
+  const form = document.getElementById("reset");
+  const status = document.getElementById("status");
+  const save = document.getElementById("save");
+  const say = (text, tone) => {
+    status.textContent = text;
+    if (tone) status.dataset.tone = tone; else delete status.dataset.tone;
+  };
+  const expired = () => {
+    intro.textContent =
+      "This link has expired or was already used. In Hypercube, open the email sign-in, " +
+      "type your email and tap \u201cForgot password?\u201d for a new one.";
+    form.hidden = true;
+  };
+
+  // The link carries a one-time token, in the query (token_hash) or the
+  // fragment (access_token). Read it, then take it out of the address bar.
+  const query = new URLSearchParams(location.search);
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+  history.replaceState(null, "", location.pathname);
+
+  let accessToken = null;
+
+  const ready = (token) => {
+    accessToken = token;
+    intro.textContent = "Pick a new password for your Hypercube account (at least 6 characters).";
+    form.hidden = false;
+    document.getElementById("pw").focus();
+  };
+
+  if (query.get("error") || hash.get("error")) {
+    expired();
+  } else if (query.get("token_hash") && query.get("type") === "recovery") {
+    fetch(SUPABASE_URL + "/auth/v1/verify", {
+      method: "POST",
+      headers: { apikey: ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "recovery", token_hash: query.get("token_hash") }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((session) => (session && session.access_token ? ready(session.access_token) : expired()))
+      .catch(() => expired());
+  } else if (hash.get("access_token") && hash.get("type") === "recovery") {
+    ready(hash.get("access_token"));
+  } else {
+    expired();
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById("pw").value;
+    const pw2 = document.getElementById("pw2").value;
+    if (pw.length < 6) return say("Use at least 6 characters.", "danger");
+    if (pw !== pw2) return say("The two passwords are different.", "danger");
+    save.disabled = true;
+    say("Saving…");
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/user", {
+        method: "PUT",
+        headers: {
+          apikey: ANON_KEY,
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ password: pw }),
+      });
+      if (res.ok) {
+        form.hidden = true;
+        intro.textContent = "";
+        say("Your password is changed. Open Hypercube and sign in with it.", "success");
+        accessToken = null;
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401 || res.status === 403) return expired();
+      say(body.msg || body.message || "Couldn't save the password. Please try again.", "danger");
+    } catch {
+      say("Couldn't reach the server. Check your connection and try again.", "danger");
+    } finally {
+      save.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
